@@ -49,7 +49,7 @@ main{padding-block:16px 72px}
 .stack .chip{margin-inline-start:-12px}.stack span{margin-inline-start:10px}
 .end{grid-column:1/-1;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .end input{width:104px;text-align:center;font-weight:700}
-.end .net{margin-inline-start:auto;font-size:21px;font-weight:700}
+.end .net{margin-inline-start:auto;font-size:19px;line-height:1.25;font-weight:700}.end small{display:block;font-size:14px;font-weight:400;color:var(--soft)}
 .n{direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums;white-space:nowrap}
 .w{color:var(--win)}.l{color:var(--lose)}.mut{color:var(--soft);font-size:15px}
 .chk{padding:12px 16px;border-radius:6px;margin-block:16px;font-weight:600;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
@@ -89,7 +89,6 @@ dialog p{margin:0 0 16px;font-size:18px;white-space:pre-line;overflow-wrap:anywh
  <div class="bar"><label for="yr">שנה</label><select id="yr"></select><span class="mut" id="yc"></span></div>
  <div id="tab"></div>
  <button id="copy" class="go wide" style="margin-top:20px">העתקת הסיכום לוואטסאפ</button>
- <button id="pay" class="wide" style="margin-top:10px">מי משלם למי</button>
  <h2 id="hh">המשחקים</h2><div id="hist"></div>
  <h2 id="ah">ארכיון</h2><div id="arch"></div>
 </section>
@@ -147,7 +146,7 @@ function game(){
     el.querySelector('.stack').innerHTML=b?Array.from({length:Math.min(b,12)},(_,i)=>`<i class="chip k${i%4}"></i>`).join('')+`<span>שילם ${fm(b*BUY)} ₪</span>`:'<span style="margin:0">לא משחק</span>';
     el.querySelector('.end').hidden=!b;const i=el.querySelector('input');if(document.activeElement!==i)i.value=r.c??'';
     if(b&&r.c==null)empty.push(el.dataset.p);
-    el.querySelector('.net').innerHTML=b&&r.c!=null?net(num(r.c)*RATE-b*BUY)+' ₪':''}
+    el.querySelector('.net').innerHTML=b&&r.c!=null?`מקבל ${fm(num(r.c)*RATE)} ₪<small>רווח/הפסד ${net(num(r.c)*RATE-b*BUY)}</small>`:''}
   if(document.activeElement!==$('date'))$('date').value=g.date||'';
   $('gl').textContent=editing?'עריכת משחק מ־':'משחק בתאריך';
   $('pm').textContent=fm(buys*BUY)+' ₪';$('pc').textContent=fm(buys*CH)+' ציפים';
@@ -191,7 +190,7 @@ function yearly(){
   $('tab').innerHTML=st.map(([p,v],i)=>`<div class="st"><b>${esc(name(p))}${v>0&&v===st[0][1]?STAR+CUP:''}</b><div class="ax"><i class="${v<0?'m':'p'}" style="width:${Math.abs(v)/mx*50}%"></i></div>${net(v)}</div>`).join('')+'<p class="mut">הסכומים בשקלים</p>';
   const opened=new Set([...$('hist').querySelectorAll('details[open]')].map(d=>d.dataset.i));if(openId){opened.add(openId);openId=null}
   const row=([p,v])=>`<div class="rw"><span>${esc(name(p))}</span><b>${net(v)}</b></div>`,srt=a=>a.sort((x,y)=>y[1]-x[1]);
-  $('hist').innerHTML=gs.map(g=>{const n=srt(nets(g)),d=gap(g);return`<details data-i="${esc(g.id)}" ${opened.has(g.id)?'open':''}><summary><b>${esc(dt(g.date))}</b><span class="mut">${n.length&&n[0][1]>0?'ניצח: '+esc(name(n[0][0])):''}${d?` · ${miss(d)}`:''}</span>${n.length?net(n[0][1]):''}</summary>${n.map(row).join('')}<div class="bar"><button data-a="copy">העתקה</button><button data-a="pay">מי משלם למי</button>${ro?'':'<button data-a="edit">עריכה</button><button data-a="del">מחיקה</button>'}</div></details>`}).join('')
+  $('hist').innerHTML=gs.map(g=>{const n=srt(nets(g)),d=gap(g);return`<details data-i="${esc(g.id)}" ${opened.has(g.id)?'open':''}><summary><b>${esc(dt(g.date))}</b><span class="mut">${n.length&&n[0][1]>0?'ניצח: '+esc(name(n[0][0])):''}${d?` · ${miss(d)}`:''}</span>${n.length?net(n[0][1]):''}</summary>${n.map(row).join('')}<div class="bar"><button data-a="copy">העתקה</button><button data-a="pay">חלוקת הקופה</button>${ro?'':'<button data-a="edit">עריכה</button><button data-a="del">מחיקה</button>'}</div></details>`}).join('')
    +(op?`<details data-i="op" ${opened.has('op')?'open':''}><summary><b>יתרה עד ${esc(dt(op.date))}</b><span class="mut">מהטבלה הקודמת</span></summary>${srt(Object.entries(op.nets||{})).map(row).join('')}${ro?'':'<div class="bar"><button data-a="delop">מחיקת היתרה</button></div>'}</details>`:'')
    ||'<p style="margin:0">עוד אין משחקים בשנה הזאת. משחק שמסיימים מופיע כאן.</p>';
   archive(ys,now)}
@@ -206,25 +205,18 @@ $('yr').onchange=e=>{year=e.target.value;yearly()};
 const cp=t=>navigator.clipboard.writeText(t).then(()=>toast('הועתק, אפשר להדביק בוואטסאפ'),()=>toast('ההעתקה לא הצליחה בדפדפן הזה'));
 const line=([p,v])=>`${name(p)}: \u2066${sg(v)}\u2069 ₪`;
 $('copy').onclick=()=>{const c=calc(year);cp([`*סיכום פוקר ${year}*`,...c.st.map(x=>(x[1]>0&&x[1]===c.st[0][1]?'⭐ ':'')+line(x))].join('\n'))};
-// who pays whom: the biggest loser pays the biggest winner until one side runs out
-function settle(list){
-  const a=list.map(([p,v])=>[p,Math.round(v*100)]),by=(x,y)=>y[1]-x[1];
-  const win=a.filter(x=>x[1]>0),lose=a.filter(x=>x[1]<0).map(([p,v])=>[p,-v]),pays=[];
-  while(win.length&&lose.length){win.sort(by);lose.sort(by);const m=Math.min(win[0][1],lose[0][1]);
-    pays.push([lose[0][0],win[0][0],m/100]);
-    for(const l of[win,lose]){l[0][1]-=m;if(!l[0][1])l.shift()}}
-  return{pays,rest:[...win.map(([p,v])=>[p,v/100]),...lose.map(([p,v])=>[p,-v/100])]}}
-function pay(title,list){
-  const{pays,rest}=settle(list),nm=p=>`\u2068${name(p)}\u2069`,t=[`*${title}*`,...pays.map(([f,to,v])=>`\u200f${nm(f)} ← ${nm(to)}: ${fm(v)} ₪`)];
-  if(!pays.length&&!rest.length)t.push('אין העברות, כולם באפס');
-  if(rest.length)t.push('','הספירה לא מאוזנת, ולכן נשאר סכום פתוח:',...rest.map(x=>line(x)));
+// everyone paid into the pot up front, so each player takes out the value of their chips
+function pay(g){
+  const t=[`*חלוקת הקופה, משחק ${dt(g.date)}*`],on=Object.entries(g.rows).filter(([,r])=>num(r.b)>0),d=gap(g);
+  on.sort((x,y)=>num(y[1].c)-num(x[1].c)).forEach(([p,r])=>t.push(`\u200f\u2068${name(p)}\u2069: ${fm(num(r.c)*RATE)} ₪`));
+  t.push('',`סך הכול בקופה: ${fm(on.reduce((s,[,r])=>s+num(r.b)*BUY,0))} ₪`);
+  if(d)t.push(`${miss(d)}, ולכן ${d>0?'נשארים':'חסרים'} בקופה ${fm(Math.abs(d)*RATE)} ₪`);
   ask(t.join('\n').replaceAll('*',''),'העתקה לוואטסאפ',()=>cp(t.join('\n')))}
-$('pay').onclick=()=>pay('מי משלם למי, סיכום '+year,calc(year).st);
 $('hist').onclick=e=>{const a=e.target.dataset?.a;if(!a)return;const id=e.target.closest('details').dataset.i;
   if(a==='delop')return del('openings',year,'למחוק את היתרה של '+year+' מהטבלה הקודמת? אי אפשר לשחזר.');
   const g=view(G.find(x=>x.id===id));
   if(a==='copy')cp([`*משחק ${dt(g.date)}*`,...nets(g).sort((x,y)=>y[1]-x[1]).map(line)].join('\n'));
-  if(a==='pay')pay('מי משלם למי, משחק '+dt(g.date),nets(g));
+  if(a==='pay')pay(g);
   if(a==='edit'){editing=id;sig='';location.hash='game';paint();scrollTo(0,0)}
   if(a==='del')del('games',id,'למחוק את המשחק מ־'+dt(g.date)+'? אי אפשר לשחזר.')};
 $('t-game').onclick=()=>{if(editing){const id=editing;flush(id).catch(()=>{});editing=null;sig='';paint()}};
