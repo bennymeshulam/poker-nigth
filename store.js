@@ -27,7 +27,9 @@ window.pokerStore = () => {
     else node[parts.at(-1)] = value;
   };
   const send = async (path, method, body) => {
-    const res = await fetch(root + "/" + path + ".json", { method, body: body && JSON.stringify(body) });
+    let res;
+    try { res = await fetch(root + "/" + path + ".json", { method, body: body && JSON.stringify(body) }); }
+    catch { status(false); connect(); throw { code: "unavailable" }; }
     if (!res.ok) throw { code: res.status === 401 ? "invalid_argument" : "unavailable" };
   };
   const flat = (o, pre = "", out = {}) => {
@@ -42,30 +44,36 @@ window.pokerStore = () => {
   const works = () => { try { localStorage.setItem("poker-key", key); } catch {} };
   const fails = code => { for (const f of Object.values(errors)) f({ code }); };
 
-  let source, live = false, loaded = false, pulling = false;
+  let online = null, onStatus = () => {};
+  const status = ok => { if (ok !== online) onStatus(online = ok); };
+
+  let source, last = 0, live = false, loaded = false, pulling = false;
   // Plain read, used whenever the live stream is refused or silent.
   const pull = async () => {
     if (live || pulling || document.hidden) return;
     pulling = true;
     try {
       const res = await fetch(root + ".json", { cache: "no-store", signal: AbortSignal.timeout?.(8000) });
-      if (res.status === 401) return fails("invalid_argument");
+      if (res.status === 401) { status(false); return fails("invalid_argument"); }
       if (!res.ok) throw 0;
       const data = await res.json();
       if (live) return;
-      tree = data; loaded = true; works(); emit();
-    } catch { if (!loaded) fails("unavailable"); }
+      tree = data; loaded = true; works(); status(true); emit();
+    } catch { if (!live) status(false); if (!loaded) fails("unavailable"); }
     finally { pulling = false; }
   };
-  setInterval(pull, 5000);
+  // Firebase sends a sign of life every 30 seconds; a longer silence means a dead stream.
+  setInterval(() => { if (live && Date.now() - last > 75000) connect(); pull(); }, 5000);
 
   const connect = () => {
     source?.close();
     live = false;
     source = new EventSource(root + ".json");
     source.onerror = () => { live = false; pull(); };
-    source.addEventListener("put", e => { if (!live) works(); live = loaded = true; const m = JSON.parse(e.data); put(m.path, m.data); emit(); });
+    source.addEventListener("put", e => { if (!live) works(); live = loaded = true; last = Date.now(); status(true); const m = JSON.parse(e.data); put(m.path, m.data); emit(); });
+    source.addEventListener("keep-alive", () => { last = Date.now(); });
     source.addEventListener("patch", e => {
+      last = Date.now();
       const m = JSON.parse(e.data);
       for (const [k, v] of Object.entries(m.data)) put(m.path + "/" + k, v);
       emit();
@@ -74,9 +82,11 @@ window.pokerStore = () => {
   // Phones drop the stream while the screen is off.
   document.addEventListener("visibilitychange", () => { if (!document.hidden) connect(); });
   addEventListener("online", connect);
+  addEventListener("offline", () => { live = false; status(false); });
   setTimeout(connect);
 
   return {
+    onStatus: next => { onStatus = next; },
     doc: path => ({
       update: data => send(path, "PATCH", flat(data)),
       delete: () => send(path, "DELETE"),

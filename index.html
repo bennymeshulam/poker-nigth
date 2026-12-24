@@ -15,6 +15,7 @@ header{background:linear-gradient(#1b1210,#120c0a);border-bottom:1px solid var(-
 h1{font:500 38px/1.05 var(--serif);margin:0;color:var(--ink)}
 h2{font:500 24px/1.2 var(--serif);margin:36px 0 12px}
 header p{margin:8px 0 0;color:var(--soft)}
+#net{font-size:14px;margin-top:4px}#net::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;margin-inline-end:6px;background:#5fbf7f}#net.off{color:var(--lose);font-weight:600}#net.off::before{background:#e0483e}
 nav{display:flex;margin-top:18px}
 nav a{flex:1;padding:12px;color:var(--soft);text-decoration:none;font-size:17px;border-bottom:3px solid transparent}
 nav a[aria-current]{color:var(--win);font-weight:600;border-color:var(--gold)}
@@ -26,7 +27,7 @@ input::placeholder{color:var(--soft)}select option{background:#0d2a1c}
 .wide{width:100%;min-height:54px;font-size:18px}
 .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-block:14px}.bar input{flex:1}
 main{padding-block:16px 72px}
-#live>.bar,#live>.chk:not(.bad),#v-year>.bar,#tab,#arch,#hist,#pls,#idle>p,#load{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:12px 16px}
+#live>.bar,#live>.chk:not(.bad),#v-year>.bar,#tab,#arch,#bakn,#hist,#pls,#idle>p,#load{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:12px 16px}
 #idle>p{text-align:center}
 .table{position:relative;height:290px;margin-block:20px 26px}
 .table::before{content:"";position:absolute;inset:18px 0;border-radius:130px;border:15px solid #2a1811;background:radial-gradient(#1c6646,#0e3f2a 75%);box-shadow:inset 0 0 0 1px var(--gold),inset 0 0 34px 8px #0007,0 0 0 1px #6b4a2c,0 18px 34px #0009}
@@ -69,7 +70,7 @@ dialog{border:1px solid var(--gold);border-radius:6px;padding:22px;max-width:min
 dialog p{margin:0 0 16px;font-size:18px;white-space:pre-line;overflow-wrap:anywhere}
 @media(max-width:480px){.table{height:236px;margin-block:10px 14px}.mid b{font-size:32px}.mid .chips{margin-bottom:2px}.mid .chip{width:26px;height:26px}}
 </style></head><body>
-<header><div class="in"><h1>קופת הפוקר</h1><p>כניסה: ‏25 ₪ = ‏100 ציפים</p>
+<header><div class="in"><h1>קופת הפוקר</h1><p>כניסה: ‏25 ₪ = ‏100 ציפים</p><p id="net" role="status" hidden></p>
 <nav><a href="#game" id="t-game">המשחק</a><a href="#year" id="t-year">סיכום שנתי</a></nav></div></header>
 <main class="in">
 <p id="load">טוען את הנתונים…</p>
@@ -91,12 +92,14 @@ dialog p{margin:0 0 16px;font-size:18px;white-space:pre-line;overflow-wrap:anywh
  <button id="copy" class="go wide" style="margin-top:20px">העתקת הסיכום לוואטסאפ</button>
  <h2 id="hh">המשחקים</h2><div id="hist"></div>
  <h2 id="ah">ארכיון</h2><div id="arch"></div>
+ <button id="bak" class="wide" style="margin-top:20px">שמירת גיבוי לקובץ</button>
+ <p class="mut" id="bakn">כל השחקנים, המשחקים והיתרות. כדאי לשמור אחרי כל ערב.</p>
 </section>
 </main>
 <div id="toast" role="status" hidden></div>
 <dialog id="dlg"><p id="dq"></p><div class="bar"><button id="dy" class="go"></button><button id="dn">חזרה</button></div></dialog>
 <script src="config.js"></script>
-<script src="store.js?v=2"></script>
+<script src="store.js?v=3"></script>
 <script>{
 const $=i=>document.getElementById(i),BUY=25,CH=100,RATE=BUY/CH;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -113,7 +116,9 @@ const fail=e=>{console.error(e);toast(e?.code==='invalid_argument'?'אין לך 
 
 // game = stored document + local changes not yet saved
 const view=g=>{const o=over[g.id]||{},rows={};for(const k of new Set([...Object.keys(g.rows||{}),...Object.keys(o)]))rows[k]={b:0,c:null,...(g.rows||{})[k],...o[k]};return{...g,rows}};
-const cur=()=>{const g=editing?G.find(x=>x.id===editing):G.find(x=>x.status==='open');return g&&view(g)};
+// if two phones start a game together, every phone shows the one opened first
+const open=()=>G.filter(x=>x.status==='open').sort((a,b)=>num(a.at)-num(b.at)||(a.id<b.id?-1:1));
+const cur=()=>{const g=editing?G.find(x=>x.id===editing):open()[0];return g&&view(g)};
 const nets=g=>Object.entries(g.rows).filter(([,r])=>num(r.b)>0).map(([p,r])=>[p,num(r.c)*RATE-num(r.b)*BUY]);
 const gap=g=>Object.values(g.rows).reduce((s,r)=>num(r.b)>0?s+num(r.b)*CH-num(r.c):s,0);
 const miss=d=>`${d>0?'חסרו':'היו עודפים'} ${fm(Math.abs(d))} ציפים`;
@@ -162,7 +167,10 @@ $('pls').onclick=e=>{const d=e.target.dataset?.d;if(!d)return;const g=cur(),p=e.
 $('pls').oninput=e=>{const g=cur(),v=e.target.value.replace(/\D/g,'');if(v!==e.target.value)e.target.value=v;change(g.id,e.target.closest('.pl').dataset.p,{c:v===''?null:+v},true)};
 $('date').onchange=e=>{const g=cur();if(e.target.value)save(g.id,{date:e.target.value}).catch(x=>{e.target.blur();paint();fail(x)})};
 $('start').onclick=async()=>{if(G.some(g=>g.status==='open'))return;$('start').disabled=true;const rows={};P.filter(p=>!p.hidden).forEach(p=>rows[p.id]={b:1,c:null});
-  try{await db.collection('games').add({date:today(),status:'open',at:Date.now(),rows})}catch(e){fail(e)}paint()};
+  try{const{id}=await db.collection('games').add({date:today(),status:'open',at:Date.now(),rows});setTimeout(()=>dropTwin(id),3000)}catch(e){fail(e)}paint()};
+// remove the game this phone just opened if another phone was first and nobody touched ours
+function dropTwin(id){const a=open(),g=a.find(x=>x.id===id);
+  if(g&&a[0]!==g&&num(g.at)-num(a[0].at)<60000&&!over[id]&&Object.values(g.rows||{}).every(r=>num(r.b)===1&&r.c==null))db.doc('games/'+id).delete().catch(()=>{})}
 $('addf').onsubmit=async e=>{e.preventDefault();const n=$('newp').value.trim(),g=cur();if(!n||!g)return;
   let p=P.find(x=>x.name===n);try{if(!p){p=await db.collection('players').add({name:n,order:Date.now()})}$('newp').value='';if(!num(g.rows[p.id]?.b))change(g.id,p.id,{b:1})}catch(x){fail(x)}};
 async function finish(g){try{await flush(g.id);await save(g.id,{status:'closed'});year=String(g.date).slice(0,4);openId=g.id;editing=null;sig='';location.hash='year';paint();toast('המשחק נשמר')}catch(e){q[g.id]=null;fail(e)}}
@@ -201,6 +209,11 @@ function archive(ys,now){
   $('arch').innerHTML=old.map(y=>{const{gs,st}=calc(y),top=st[0]?.[1]>0?st.filter(x=>x[1]===st[0][1]).map(x=>esc(name(x[0]))).join(' ו'):'';
     return`<details data-y="${esc(y)}" ${was.has(y)?'open':''}><summary><b>${esc(y)}</b><span>${top?top+STAR+CUP:''}</span></summary>${st.map(([p,v])=>`<div class="rw"><span>${esc(name(p))}</span><b>${net(v)}</b></div>`).join('')}<div class="bar"><button data-y="${esc(y)}">לסיכום ולמשחקים של ${esc(y)}</button></div></details>`}).join('')||`<p style="margin:0">בסוף ${esc(now)} הסיכום יישמר כאן, ושנת ${+now+1} תתחיל מאפס.</p>`}
 $('arch').onclick=e=>{if(e.target.tagName!=='BUTTON')return;year=e.target.dataset.y;yearly();scrollTo(0,0)};
+$('bak').onclick=async()=>{
+  const by=a=>Object.fromEntries(a.map(({id,...d})=>[id,d])),n=`poker-${today()}.json`;
+  const f=new File([JSON.stringify({players:by(P),games:by(G),openings:by(O)},null,1)],n,{type:'application/json'});
+  if(matchMedia('(pointer:coarse)').matches&&navigator.canShare?.({files:[f]}))try{return await navigator.share({files:[f]})}catch(e){if(e.name==='AbortError')return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=n;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);toast('הגיבוי ירד לקובץ '+n)};
 $('yr').onchange=e=>{year=e.target.value;yearly()};
 const cp=t=>navigator.clipboard.writeText(t).then(()=>toast('הועתק, אפשר להדביק בוואטסאפ'),()=>toast('ההעתקה לא הצליחה בדפדפן הזה'));
 const line=([p,v])=>`${name(p)}: \u2066${sg(v)}\u2069 ₪`;
@@ -226,6 +239,7 @@ addEventListener('hashchange',()=>{if(location.hash==='#year'&&editing){editing=
   const slow=setTimeout(()=>{$('load').textContent='הנתונים עוד לא הגיעו. כדאי לבדוק את החיבור לאינטרנט.'},10000);
   db=window.pokerStore?.();
   if(!db){clearTimeout(slow);$('load').textContent='כדי להיכנס צריך את הקישור המלא של הקבוצה. כדאי לבקש אותו מאחד השחקנים.';return}
+  db.onStatus(ok=>{$('net').hidden=false;$('net').classList.toggle('off',!ok);$('net').textContent=ok?'מחובר':'אין חיבור, ייתכן שהמספרים לא מעודכנים'});
   const on=(c,f)=>db.collection(c).onSnapshot(s=>{if(s.metadata.fromCache&&s.empty)return;f(s.docs.map(d=>({...d.data(),id:d.id})));ready[c]=1;if(ready.players&&ready.games&&ready.openings)clearTimeout(slow);paint()},e=>{clearTimeout(slow);console.error(e);$('load').hidden=false;$('load').textContent=e.code==='invalid_argument'?'הקישור הזה לא מזוהה. כדאי לפתוח שוב את הקישור המלא של הקבוצה, זה שנשלח בוואטסאפ.':'אין כרגע חיבור לנתונים. מנסים שוב…'});
   on('players',a=>P=a.sort((x,y)=>num(x.order)-num(y.order)));on('games',a=>G=a);on('openings',a=>O=a);
 })();
