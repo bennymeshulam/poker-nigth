@@ -96,7 +96,7 @@ dialog p{margin:0 0 16px;font-size:18px;white-space:pre-line;overflow-wrap:anywh
 <div id="toast" role="status" hidden></div>
 <dialog id="dlg"><p id="dq"></p><div class="bar"><button id="dy" class="go"></button><button id="dn">חזרה</button></div></dialog>
 <script src="config.js"></script>
-<script src="store.js"></script>
+<script src="store.js?v=2"></script>
 <script>{
 const $=i=>document.getElementById(i),BUY=25,CH=100,RATE=BUY/CH;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -226,7 +226,7 @@ addEventListener('hashchange',()=>{if(location.hash==='#year'&&editing){editing=
   const slow=setTimeout(()=>{$('load').textContent='הנתונים עוד לא הגיעו. כדאי לבדוק את החיבור לאינטרנט.'},10000);
   db=window.pokerStore?.();
   if(!db){clearTimeout(slow);$('load').textContent='כדי להיכנס צריך את הקישור המלא של הקבוצה. כדאי לבקש אותו מאחד השחקנים.';return}
-  const on=(c,f)=>db.collection(c).onSnapshot(s=>{if(s.metadata.fromCache&&s.empty)return;f(s.docs.map(d=>({...d.data(),id:d.id})));ready[c]=1;if(ready.players&&ready.games&&ready.openings)clearTimeout(slow);paint()},e=>{clearTimeout(slow);console.error(e);$('load').hidden=false;$('load').textContent='החיבור לנתונים נותק. כדאי לפתוח את הדף מחדש.'});
+  const on=(c,f)=>db.collection(c).onSnapshot(s=>{if(s.metadata.fromCache&&s.empty)return;f(s.docs.map(d=>({...d.data(),id:d.id})));ready[c]=1;if(ready.players&&ready.games&&ready.openings)clearTimeout(slow);paint()},e=>{clearTimeout(slow);console.error(e);$('load').hidden=false;$('load').textContent=e.code==='invalid_argument'?'הקישור הזה לא מזוהה. כדאי לפתוח שוב את הקישור המלא של הקבוצה, זה שנשלח בוואטסאפ.':'אין כרגע חיבור לנתונים. מנסים שוב…'});
   on('players',a=>P=a.sort((x,y)=>num(x.order)-num(y.order)));on('games',a=>G=a);on('openings',a=>O=a);
 })();
 }</script></body></html>

@@ -3,13 +3,12 @@
 window.pokerStore = () => {
   let key = new URLSearchParams(location.search).get("k");
   try {
-    if (key) localStorage.setItem("poker-key", key);
-    else key = localStorage.getItem("poker-key");
+    key ||= localStorage.getItem("poker-key");
   } catch {}
   if (!window.POKER_DB || !/^[A-Za-z0-9_-]{20,}$/.test(key || "")) return null;
 
   const root = window.POKER_DB.replace(/\/$/, "") + "/rooms/" + key;
-  const listeners = {};
+  const listeners = {}, errors = {};
   let tree = null;
 
   const emit = () => {
@@ -39,11 +38,33 @@ window.pokerStore = () => {
     return out;
   };
 
-  let source;
+  // Remember the key only once it has worked, so a broken link is never kept.
+  const works = () => { try { localStorage.setItem("poker-key", key); } catch {} };
+  const fails = code => { for (const f of Object.values(errors)) f({ code }); };
+
+  let source, live = false, loaded = false, pulling = false;
+  // Plain read, used whenever the live stream is refused or silent.
+  const pull = async () => {
+    if (live || pulling || document.hidden) return;
+    pulling = true;
+    try {
+      const res = await fetch(root + ".json", { cache: "no-store", signal: AbortSignal.timeout?.(8000) });
+      if (res.status === 401) return fails("invalid_argument");
+      if (!res.ok) throw 0;
+      const data = await res.json();
+      if (live) return;
+      tree = data; loaded = true; works(); emit();
+    } catch { if (!loaded) fails("unavailable"); }
+    finally { pulling = false; }
+  };
+  setInterval(pull, 5000);
+
   const connect = () => {
     source?.close();
+    live = false;
     source = new EventSource(root + ".json");
-    source.addEventListener("put", e => { const m = JSON.parse(e.data); put(m.path, m.data); emit(); });
+    source.onerror = () => { live = false; pull(); };
+    source.addEventListener("put", e => { if (!live) works(); live = loaded = true; const m = JSON.parse(e.data); put(m.path, m.data); emit(); });
     source.addEventListener("patch", e => {
       const m = JSON.parse(e.data);
       for (const [k, v] of Object.entries(m.data)) put(m.path + "/" + k, v);
@@ -61,7 +82,7 @@ window.pokerStore = () => {
       delete: () => send(path, "DELETE"),
     }),
     collection: name => ({
-      onSnapshot: next => { listeners[name] = next; },
+      onSnapshot: (next, error) => { listeners[name] = next; if (error) errors[name] = error; },
       add: async data => {
         const id = "g" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
         await send(name + "/" + id, "PUT", data);
