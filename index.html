@@ -158,7 +158,7 @@ function game(){
   const on=ps.filter(p=>num(g.rows[p.id]?.b)>0);$('seats').innerHTML=on.map((p,i)=>{const a=(i/on.length-.25)*2*Math.PI,b=num(g.rows[p.id].b);return`<div class="seat" style="left:${50-37*Math.cos(a)}%;top:${50+42*Math.sin(a)}%"><i class="chip k${i%4}">${b}</i><span>${esc(p.name)}</span>${ld.has(p.id)?STAR:''}</div>`}).join('');
   const d=gap(g),all=buys&&!empty.length;
   $('chk').classList.toggle('bad',!!(all&&d));
-  $('ct').textContent=!buys?'אין עדיין שחקנים במשחק':all?(d?(d>0?`חסרים ${fm(d)} ציפים בספירה`:`יש ${fm(-d)} ציפים יותר מדי`):'הספירה מסתדרת בדיוק'):`בסוף המשחק ממלאים ציפים. נשארו ${fm(d)} ציפים לספור.`;
+  $('ct').textContent=!buys?'אין עדיין שחקנים במשחק':all?(d?(d>0?`חסרים ${fm(d)} ציפים בספירה`:`יש ${fm(-d)} ציפים יותר מדי`):'הספירה מסתדרת בדיוק'):empty.length===on.length?`יש ${fm(d)} ציפים במשחק. בסוף הערב כל אחד סופר ורושם כמה נשארו לו.`:d>0?`עוד לא נספרו ${fm(d)} ציפים`:d<0?`נספרו ${fm(-d)} ציפים יותר ממה שיש במשחק`:'כל הציפים נספרו. מי שנשאר בלי ציפים רושם 0.';
   const f=empty.length===1&&d>=0&&!ro;$('fill').hidden=!f;if(f){$('fill').textContent=`${name(empty[0])}: ${fm(d)}`;$('fill').onclick=()=>change(g.id,empty[0],{c:d})}
   $('done').textContent=editing?'שמירת התיקון':'סיום המשחק ושמירה';$('done').disabled=ro||!all;
   $('kill').textContent=editing?'מחיקת המשחק':'ביטול המשחק'}
