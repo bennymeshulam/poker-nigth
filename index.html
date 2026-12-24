@@ -65,7 +65,7 @@ main{padding-block:16px 72px}
 details{border-bottom:1px solid var(--line)}details:last-child{border:0}summary{min-height:52px;display:flex;gap:10px;align-items:center;cursor:pointer;justify-content:space-between}
 summary::-webkit-details-marker{display:none}
 .rw{display:flex;justify-content:space-between;gap:12px;padding:5px 0}
-#toast{position:fixed;z-index:5;bottom:16px;inset-inline:16px;max-width:460px;margin:auto;background:#f2ebdc;color:#1a1206;padding:12px 16px;border-radius:4px;text-align:center;font-weight:600}
+#toast.top{top:16px;bottom:auto}#toast{position:fixed;z-index:5;bottom:16px;inset-inline:16px;max-width:460px;margin:auto;background:#f2ebdc;color:#1a1206;padding:12px 16px;border-radius:4px;text-align:center;font-weight:600}
 dialog{border:1px solid var(--gold);border-radius:6px;padding:22px;max-width:min(400px,calc(100vw - 32px));background:#0d2a1c;color:var(--ink)}dialog::backdrop{background:#000b}
 dialog p{margin:0 0 16px;font-size:18px;white-space:pre-line;overflow-wrap:anywhere}
 @media(max-width:480px){.table{height:236px;margin-block:10px 14px}.mid b{font-size:32px}.mid .chips{margin-bottom:2px}.mid .chip{width:26px;height:26px}}
@@ -109,7 +109,7 @@ const fm=v=>r2(v).toLocaleString('en-US',{maximumFractionDigits:2}),sg=v=>(r2(v)
 const net=v=>`<span class="n ${r2(v)>0?'w':r2(v)<0?'l':''}">${sg(v)}</span>`;
 const dt=s=>String(s||'').split('-').reverse().map(Number).join('.');
 let db,P=[],G=[],O=[],ready={},editing=null,year=null,ro=false,sig='',over={},q={},pend={},openId=null;
-let tt;const toast=m=>{$('toast').textContent=m;$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,3500)};
+let tt;const toast=(m,top)=>{$('toast').classList.toggle('top',!!top);$('toast').textContent=m;$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,3500)};
 const ask=(t,y,f)=>{$('dq').textContent=t;$('dy').textContent=y;$('dy').onclick=()=>{$('dlg').close();f()};$('dlg').showModal()};
 $('dn').onclick=()=>$('dlg').close();
 const fail=e=>{console.error(e);toast(e?.code==='invalid_argument'?'אין לך הרשאה לשנות נתונים':'השמירה נכשלה, כדאי לנסות שוב')};
@@ -160,7 +160,7 @@ function game(){
   $('chk').classList.toggle('bad',!!(all&&d));
   $('ct').textContent=!buys?'אין עדיין שחקנים במשחק':all?(d?(d>0?`חסרים ${fm(d)} ציפים בספירה`:`יש ${fm(-d)} ציפים יותר מדי`):'הספירה מסתדרת בדיוק'):empty.length===on.length?`יש ${fm(d)} ציפים במשחק. בסוף הערב כל אחד סופר ורושם כמה נשארו לו.`:d>0?`עוד לא נספרו ${fm(d)} ציפים`:d<0?`נספרו ${fm(-d)} ציפים יותר ממה שיש במשחק`:'כל הציפים נספרו. מי שנשאר בלי ציפים רושם 0.';
   const f=empty.length===1&&d>=0&&!ro;$('fill').hidden=!f;if(f){$('fill').textContent=`${name(empty[0])}: ${fm(d)}`;$('fill').onclick=()=>change(g.id,empty[0],{c:d})}
-  $('done').textContent=editing?'שמירת התיקון':'סיום המשחק ושמירה';$('done').disabled=ro||!all;
+  $('done').textContent=editing?'שמירת התיקון':'סיום המשחק ושמירה';$('done').disabled=ro;
   $('kill').textContent=editing?'מחיקת המשחק':'ביטול המשחק'}
 
 $('pls').onclick=e=>{const d=e.target.dataset?.d;if(!d)return;const g=cur(),p=e.target.closest('.pl').dataset.p,b=num(g.rows[p]?.b)+ +d;if(b<0)return;change(g.id,p,b?{b}:{b,c:null})};
@@ -174,7 +174,11 @@ function dropTwin(id){const a=open(),g=a.find(x=>x.id===id);
 $('addf').onsubmit=async e=>{e.preventDefault();const n=$('newp').value.trim(),g=cur();if(!n||!g)return;
   let p=P.find(x=>x.name===n);try{if(!p){p=await db.collection('players').add({name:n,order:Date.now()})}$('newp').value='';if(!num(g.rows[p.id]?.b))change(g.id,p.id,{b:1})}catch(x){fail(x)}};
 async function finish(g){try{await flush(g.id);await save(g.id,{status:'closed'});year=String(g.date).slice(0,4);openId=g.id;editing=null;sig='';location.hash='year';paint();toast('המשחק נשמר')}catch(e){q[g.id]=null;fail(e)}}
-$('done').onclick=()=>{const g=cur(),d=gap(g);d?ask(`הספירה לא מסתדרת: ${d>0?'חסרים':'עודפים'} ${fm(Math.abs(d))} ציפים (${fm(Math.abs(d)*RATE)} ₪). לשמור בכל זאת?`,'לשמור בכל זאת',()=>finish(g)):finish(g)};
+// the button is always pressable: with counts missing it says whose and jumps to the first one
+$('done').onclick=()=>{const g=cur(),on=[...$('pls').children].filter(e=>num(g.rows[e.dataset.p]?.b)>0),no=on.filter(e=>g.rows[e.dataset.p].c==null);
+  if(!on.length)return toast('אין עדיין שחקנים במשחק');
+  if(no.length){const i=no[0].querySelector('input');i.focus({preventScroll:true});i.scrollIntoView({block:'center'});return toast('חסרה ספירת ציפים של '+new Intl.ListFormat('he').format(no.map(e=>name(e.dataset.p))),true)}
+  const d=gap(g);d?ask(`הספירה לא מסתדרת: ${d>0?'חסרים':'עודפים'} ${fm(Math.abs(d))} ציפים (${fm(Math.abs(d)*RATE)} ₪). לשמור בכל זאת?`,'לשמור בכל זאת',()=>finish(g)):finish(g)};
 const del=(col,id,t)=>ask(t,'למחוק',async()=>{try{if(pend[id]){clearTimeout(pend[id].t);delete pend[id]}await q[id]?.catch(()=>{});await db.doc(col+'/'+id).delete();delete over[id];if(editing===id)editing=null;paint()}catch(e){fail(e)}});
 $('kill').onclick=()=>{const g=cur();del('games',g.id,'למחוק את המשחק מ־'+dt(g.date)+'? אי אפשר לשחזר.')};
 
