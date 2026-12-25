@@ -86,7 +86,7 @@ window.pokerStore = () => {
   setTimeout(connect);
 
   return {
-    onStatus: next => { onStatus = next; },
+    onStatus: next => { onStatus = next; if (online !== null) next(online); },
     doc: path => ({
       update: data => send(path, "PATCH", flat(data)),
       delete: () => send(path, "DELETE"),
