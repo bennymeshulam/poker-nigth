@@ -66,7 +66,8 @@ details{border-bottom:1px solid var(--line)}details:last-child{border:0}summary{
 summary::-webkit-details-marker{display:none}
 .rw{display:flex;justify-content:space-between;gap:12px;padding:5px 0}
 #toast.top{top:16px;bottom:auto}#toast{position:fixed;z-index:5;bottom:16px;inset-inline:16px;max-width:460px;margin:auto;background:#f2ebdc;color:#1a1206;padding:12px 16px;border-radius:4px;text-align:center;font-weight:600}
-#tmi{flex:1 1 120px;line-height:1.2}#tmt{display:block;font-size:30px;text-align:right}#tmr.brk{background:#5a1620;border-color:var(--lose)}#tmr button{padding-inline:8px}#tmr.on #tmi{flex-basis:100%;display:flex;align-items:center;justify-content:space-between}#tmr.on button{flex:1 1 auto}.ic{height:22px;vertical-align:-5px;pointer-events:none}.ic.cig{height:24px}#tmr.on #tml .cig{height:34px}
+#tmi{flex:1 1 120px;line-height:1.2}#tmt{display:block;font-size:30px;text-align:right}#tmr.brk{background:#5a1620;border-color:var(--lose)}#tmr button{padding-inline:8px}#tmr.on #tmi{flex-basis:100%;display:flex;align-items:center;justify-content:space-between}#tmr.on button{flex:1 1 auto}.ic{height:22px;vertical-align:-5px;pointer-events:none}.ic.cig{height:24px}#tmr.on #tml .cig{height:30px}.brw{display:inline-flex;flex-direction:column;align-items:center;line-height:1.15;vertical-align:middle;pointer-events:none}#tmr.on{align-items:stretch}
+#old label{display:grid;grid-template-columns:1fr 120px;gap:10px;align-items:center;margin-block:8px}#old input{direction:ltr;text-align:center}#old p{margin:10px 0 0;font-size:16px}#old h2{margin:0 0 12px}
 dialog{border:1px solid var(--gold);border-radius:6px;padding:22px;max-width:min(400px,calc(100vw - 32px));background:#0d2a1c;color:var(--ink)}dialog::backdrop{background:#000b}
 dialog p{margin:0 0 16px;font-size:18px;white-space:pre-line;overflow-wrap:anywhere}
 @media(max-width:480px){.table{height:236px;margin-block:10px 14px}.mid b{font-size:32px}.mid .chips{margin-bottom:2px}.mid .chip{width:26px;height:26px}}
@@ -94,12 +95,14 @@ dialog p{margin:0 0 16px;font-size:18px;white-space:pre-line;overflow-wrap:anywh
  <button id="copy" class="go wide" style="margin-top:20px">העתקת הסיכום לוואטסאפ</button>
  <h2 id="hh">המשחקים</h2><div id="hist"></div>
  <h2 id="ah">ארכיון</h2><div id="arch"></div>
+ <button id="oldb" class="wide" style="margin-top:14px">הוספת סיכום של שנה קודמת</button>
  <button id="bak" class="wide" style="margin-top:20px">שמירת גיבוי לקובץ</button>
  <p class="mut" id="bakn">כל השחקנים, המשחקים והיתרות. כדאי לשמור אחרי כל ערב.</p>
 </section>
 </main>
 <div id="toast" role="status" hidden></div>
 <dialog id="dlg"><p id="dq"></p><div class="bar"><button id="dy" class="go"></button><button id="dn">חזרה</button></div></dialog>
+<dialog id="old"><form id="oldf"><h2>סיכום של שנה קודמת</h2><label>שנה<input id="oldy" inputmode="numeric" maxlength="4" autocomplete="off"></label><div id="oldp"></div><p id="oldm" role="status"></p><div class="bar"><button class="go">שמירה</button><button type="button" id="oldn">חזרה</button></div></form></dialog>
 <script src="config.js"></script>
 <script src="store.js?v=3"></script>
 <script>{
@@ -138,7 +141,7 @@ addEventListener('pagehide',()=>Object.keys(pend).forEach(i=>flush(i).catch(()=>
 
 function paint(){
   if(!(ready.players&&ready.games&&ready.openings))return;
-  $('load').hidden=true;const h=location.hash==='#year'?'year':'game';
+  $('load').hidden=true;if(location.hash.startsWith('#add='))prefill();const h=location.hash==='#year'?'year':'game';
   for(const t of['game','year']){$('v-'+t).hidden=t!==h;h===t?$('t-'+t).setAttribute('aria-current','page'):$('t-'+t).removeAttribute('aria-current')}
   h==='game'?game():yearly()}
 
@@ -169,7 +172,7 @@ function game(){
 const PLAY=50*6e4,ROUND=60*6e4;let phase=null,wake=null,holds=false,ac=null;
 const el=g=>g?.tm?.p??(g?.tm?.s?Math.max(0,Date.now()-g.tm.s):null);
 const at=e=>{const n=Math.floor(e/ROUND),brk=e%ROUND>=PLAY;return{brk,k:n*2+ +brk,end:n*ROUND+(brk?ROUND:PLAY)}};
-const CIG='<svg class="ic cig" viewBox="0 0 44 24" role="img" aria-label="הפסקה"><g fill="none" stroke="#d5dccd" stroke-width="1.600" stroke-linecap="round" opacity=".8"><path d="M5 13c-3-3 3-4 0-8"/><path d="M10 12c-3-3 4-5 1-10"/></g><rect x="3" y="16" width="5" height="6" rx="1" fill="#ff6a2b"/><rect x="7" y="16" width="2.500" height="6" fill="#8d8d86"/><rect x="9.500" y="16" width="20" height="6" fill="#f7f3e8"/><rect x="29.500" y="16" width="12.500" height="6" rx="1" fill="#d98a3d"/><path d="M31.500 16v6" stroke="#e3c27c"/></svg>';
+const CIG='<span class="brw"><span>הפסקה</span><svg class="ic cig" viewBox="0 0 44 24" aria-hidden="true"><g fill="none" stroke="#d5dccd" stroke-width="1.600" stroke-linecap="round" opacity=".8"><path d="M5 13c-3-3 3-4 0-8"/><path d="M10 12c-3-3 4-5 1-10"/></g><rect x="3" y="16" width="5" height="6" rx="1" fill="#ff6a2b"/><rect x="7" y="16" width="2.500" height="6" fill="#8d8d86"/><rect x="9.500" y="16" width="20" height="6" fill="#f7f3e8"/><rect x="29.500" y="16" width="12.500" height="6" rx="1" fill="#d98a3d"/><path d="M31.500 16v6" stroke="#e3c27c"/></svg></span>';
 const CARDS='<svg class="ic" viewBox="0 0 30 26" role="img" aria-label="קלפים"><g stroke="#1a1206" stroke-width=".7"><rect x="4" y="4" width="13" height="18" rx="2" fill="#f7f3e8" transform="rotate(-12 10 13)"/><rect x="13" y="4" width="13" height="18" rx="2" fill="#f7f3e8" transform="rotate(10 19 13)"/></g><path d="M0 9C-14-1-8-11 0-4 8-11 14-1 0 9z" fill="#c4262e" transform="translate(8.500 13) rotate(-12) scale(.4)"/><path d="M0-10C12 0 9 7 1.500 4L4 10H-4L-1.500 4C-9 7-12 0 0-10z" fill="#17120f" transform="translate(20 13) rotate(10) scale(.45)"/></svg>';
 const IDLE=`50 דקות ${CARDS} 10 דקות ${CIG}`;
 // redraw only on change, so a tap is never lost to a refresh
@@ -183,7 +186,7 @@ function tick(){
   $('tmr').classList.toggle('brk',brk);draw('tml',(brk?CIG:'זמן משחק '+CARDS)+(run?'':' (מושהה)'));
   $('tmt').textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
   draw('tmsk',brk?'חזרה למשחק '+CARDS:CIG);$('tmsk').setAttribute('aria-label',brk?'חזרה למשחק':'להפסקה');
-  const key=g.id+'/'+k;if(phase&&phase!==key&&phase.startsWith(g.id)){toast(brk?'🚬 10 דקות':'🃏 חוזרים לשחק');beep()}phase=key}
+  const key=g.id+'/'+k;if(phase&&phase!==key&&phase.startsWith(g.id)){toast(brk?'🚬 הפסקה של 10 דקות':'🃏 חוזרים לשחק');beep()}phase=key}
 setInterval(tick,500);
 function beep(){try{navigator.vibrate?.([300,150,300]);if(!ac)return;ac.resume();[0,.35,.7].forEach(d=>{const o=ac.createOscillator(),v=ac.createGain(),t=ac.currentTime+d;o.frequency.value=880;v.gain.setValueAtTime(.4,t);v.gain.exponentialRampToValueAtTime(.001,t+.3);o.connect(v).connect(ac.destination);o.start(t);o.stop(t+.3)})}catch(e){console.error(e)}}
 // browsers allow sound only after a touch
@@ -246,6 +249,24 @@ function archive(ys,now){
   $('arch').innerHTML=old.map(y=>{const{gs,st}=calc(y),top=st[0]?.[1]>0?st.filter(x=>x[1]===st[0][1]).map(x=>esc(name(x[0]))).join(' ו'):'';
     return`<details data-y="${esc(y)}" ${was.has(y)?'open':''}><summary><b>${esc(y)}</b><span>${top?top+STAR+CUP:''}</span></summary>${st.map(([p,v])=>`<div class="rw"><span>${esc(name(p))}</span><b>${net(v)}</b></div>`).join('')}<div class="bar"><button data-y="${esc(y)}">לסיכום ולמשחקים של ${esc(y)}</button></div></details>`}).join('')||`<p style="margin:0">בסוף ${esc(now)} הסיכום יישמר כאן, ושנת ${+now+1} תתחיל מאפס.</p>`}
 $('arch').onclick=e=>{if(e.target.tagName!=='BUTTON')return;year=e.target.dataset.y;yearly();scrollTo(0,0)};
+// final balances of a year played before this site; stored like any other opening balance
+const val=i=>{const t=i.value.trim().replace(/[\u2212\u2013]/g,'-');return t===''?null:+t};
+const olds=()=>[...$('oldp').querySelectorAll('input')];
+function oldForm(y,vals={},note=''){
+  $('oldy').value=y;$('oldp').innerHTML=P.map(p=>`<label>${esc(p.name)}<input data-p="${esc(p.id)}" autocomplete="off" maxlength="8" value="${esc(vals[p.name]??'')}"></label>`).join('');
+  oldSum(note);if(!$('old').open)$('old').showModal()}
+function oldSum(note=''){const v=olds().map(val),y=$('oldy').value.trim(),t=r2(v.reduce((a,b)=>a+num(b),0));
+  $('oldm').textContent=[note,v.some(Number.isNaN)?'יש סכום שאינו מספר':t?`הסכומים לא מתאפסים: ${fm(t)} ₪`:'הסכומים מתאפסים',O.some(o=>o.id===y)?`כבר שמורה יתרה לשנת ${y}, והשמירה תחליף אותה`:''].filter(Boolean).join('. ')}
+$('oldf').oninput=()=>oldSum();$('oldn').onclick=()=>$('old').close();
+$('oldb').onclick=()=>oldForm(+today().slice(0,4)-1);
+$('oldf').onsubmit=async e=>{e.preventDefault();const y=$('oldy').value.trim(),nets=Object.fromEntries(olds().map(i=>[i.dataset.p,val(i)])),v=Object.values(nets);
+  if(!/^20\d\d$/.test(y)||y>=today().slice(0,4))return $('oldm').textContent='צריך שנה שכבר הסתיימה';
+  if(v.some(Number.isNaN)||v.every(x=>x==null))return $('oldm').textContent='צריך למלא סכומים במספרים';
+  try{await db.doc('openings/'+y).update({date:y+'-12-31',nets});$('old').close();toast(`הסיכום של ${y} נשמר בארכיון`)}catch(x){console.error(x);$('oldm').textContent='השמירה נכשלה, כדאי לנסות שוב'}};
+// link form: #add=2025:name=12,name=-12
+function prefill(){let h='';try{h=decodeURIComponent(location.hash.slice(5))}catch{}
+  history.replaceState(null,'','#year');const[y,l='']=h.split(':'),vals=Object.fromEntries(l.split(',').filter(Boolean).map(x=>x.split('=')));
+  const miss=Object.keys(vals).filter(n=>!P.some(p=>p.name===n));oldForm(y,vals,miss.length?'לא נמצאו שחקנים בשם '+miss.join(', '):'')}
 $('bak').onclick=async()=>{
   const by=a=>Object.fromEntries(a.map(({id,...d})=>[id,d])),n=`poker-${today()}.json`;
   const f=new File([JSON.stringify({players:by(P),games:by(G),openings:by(O)},null,1)],n,{type:'application/json'});
