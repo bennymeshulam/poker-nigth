@@ -103,7 +103,7 @@ dialog p{margin:0 0 16px;font-size:18px;white-space:pre-line;overflow-wrap:anywh
 <div id="toast" role="status" hidden></div>
 <dialog id="dlg"><p id="dq"></p><div class="bar"><button id="dy" class="go"></button><button id="dn">חזרה</button></div></dialog>
 <dialog id="old"><form id="oldf"><h2>סיכום של שנה קודמת</h2><label>שנה<input id="oldy" inputmode="numeric" maxlength="4" autocomplete="off"></label><div id="oldp"></div><p id="oldm" role="status"></p><div class="bar"><button class="go">שמירה</button><button type="button" id="oldn">חזרה</button></div></form></dialog>
-<script src="config.js"></script>
+<script src="config.js?v=2"></script>
 <script src="store.js?v=3"></script>
 <script>{
 const $=i=>document.getElementById(i),BUY=25,CH=100,RATE=BUY/CH;
@@ -127,7 +127,7 @@ const cur=()=>{const g=editing?G.find(x=>x.id===editing):open()[0];return g&&vie
 const nets=g=>Object.entries(g.rows).filter(([,r])=>num(r.b)>0).map(([p,r])=>[p,num(r.c)*RATE-num(r.b)*BUY]);
 const gap=g=>Object.values(g.rows).reduce((s,r)=>num(r.b)>0?s+num(r.b)*CH-num(r.c):s,0);
 const miss=d=>`${d>0?'חסרו':'היו עודפים'} ${fm(Math.abs(d))} ציפים`;
-const name=id=>P.find(p=>p.id===id)?.name||'שחקן שהוסר';
+const name=id=>P.find(p=>p.id===id)?.name||(id[0]==='~'?id.slice(1):'שחקן שהוסר');
 // a failed save must not block the ones after it
 const save=(id,data)=>q[id]=(q[id]||Promise.resolve()).catch(()=>{}).then(()=>db.doc('games/'+id).update(data));
 function change(id,p,r,wait){
@@ -139,9 +139,11 @@ function flush(id){const w=pend[id];if(!w)return q[id]||Promise.resolve();clearT
   return me.catch(e=>{fail(e);throw e}).finally(()=>{if(q[id]===last&&!pend[id]){delete over[id];paint()}})}
 addEventListener('pagehide',()=>Object.keys(pend).forEach(i=>flush(i).catch(()=>{})));
 
+// years that ended before this site, from config.js; a saved summary of the same year wins
+let saved=[];const past=()=>Object.entries(window.POKER_PAST||{}).filter(([y])=>!saved.some(o=>o.id===y)).map(([y,v])=>({id:y,date:y+'-12-31',fixed:1,nets:Object.fromEntries(Object.entries(v).map(([n,x])=>[P.find(p=>p.name===n)?.id||'~'+n,x]))}));
 function paint(){
   if(!(ready.players&&ready.games&&ready.openings))return;
-  $('load').hidden=true;if(location.hash.startsWith('#add='))prefill();const h=location.hash==='#year'?'year':'game';
+  O=[...saved,...past()];$('load').hidden=true;if(location.hash.startsWith('#add='))prefill();const h=location.hash==='#year'?'year':'game';
   for(const t of['game','year']){$('v-'+t).hidden=t!==h;h===t?$('t-'+t).setAttribute('aria-current','page'):$('t-'+t).removeAttribute('aria-current')}
   h==='game'?game():yearly()}
 
@@ -239,7 +241,7 @@ function yearly(){
   const opened=new Set([...$('hist').querySelectorAll('details[open]')].map(d=>d.dataset.i));if(openId){opened.add(openId);openId=null}
   const row=([p,v])=>`<div class="rw"><span>${esc(name(p))}</span><b>${net(v)}</b></div>`,srt=a=>a.sort((x,y)=>y[1]-x[1]);
   $('hist').innerHTML=gs.map(g=>{const n=srt(nets(g)),d=gap(g);return`<details data-i="${esc(g.id)}" ${opened.has(g.id)?'open':''}><summary><b>${esc(dt(g.date))}</b><span class="mut">${n.length&&n[0][1]>0?'ניצח: '+esc(name(n[0][0])):''}${d?` · ${miss(d)}`:''}</span>${n.length?net(n[0][1]):''}</summary>${n.map(row).join('')}<div class="bar"><button data-a="copy">העתקה</button><button data-a="pay">חלוקת הקופה</button>${ro?'':'<button data-a="edit">עריכה</button><button data-a="del">מחיקה</button>'}</div></details>`}).join('')
-   +(op?`<details data-i="op" ${opened.has('op')?'open':''}><summary><b>יתרה עד ${esc(dt(op.date))}</b><span class="mut">מהטבלה הקודמת</span></summary>${srt(Object.entries(op.nets||{})).map(row).join('')}${ro?'':'<div class="bar"><button data-a="delop">מחיקת היתרה</button></div>'}</details>`:'')
+   +(op?`<details data-i="op" ${opened.has('op')?'open':''}><summary><b>יתרה עד ${esc(dt(op.date))}</b><span class="mut">מהטבלה הקודמת</span></summary>${srt(Object.entries(op.nets||{})).map(row).join('')}${ro||op.fixed?'':'<div class="bar"><button data-a="delop">מחיקת היתרה</button></div>'}</details>`:'')
    ||'<p style="margin:0">עוד אין משחקים בשנה הזאת. משחק שמסיימים מופיע כאן.</p>';
   archive(ys,now)}
 // a page left open overnight moves to the new year by itself
@@ -269,7 +271,7 @@ function prefill(){let h='';try{h=decodeURIComponent(location.hash.slice(5))}cat
   const miss=Object.keys(vals).filter(n=>!P.some(p=>p.name===n));oldForm(y,vals,miss.length?'לא נמצאו שחקנים בשם '+miss.join(', '):'')}
 $('bak').onclick=async()=>{
   const by=a=>Object.fromEntries(a.map(({id,...d})=>[id,d])),n=`poker-${today()}.json`;
-  const f=new File([JSON.stringify({players:by(P),games:by(G),openings:by(O)},null,1)],n,{type:'application/json'});
+  const f=new File([JSON.stringify({players:by(P),games:by(G),openings:by(O.map(({fixed,...o})=>o))},null,1)],n,{type:'application/json'});
   if(matchMedia('(pointer:coarse)').matches&&navigator.canShare?.({files:[f]}))try{return await navigator.share({files:[f]})}catch(e){if(e.name==='AbortError')return}
   const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=n;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);toast('הגיבוי ירד לקובץ '+n)};
 $('yr').onchange=e=>{year=e.target.value;yearly()};
@@ -299,6 +301,6 @@ addEventListener('hashchange',()=>{if(location.hash==='#year'&&editing){editing=
   if(!db){clearTimeout(slow);$('load').textContent='כדי להיכנס צריך את הקישור המלא של הקבוצה. כדאי לבקש אותו מאחד השחקנים.';return}
   db.onStatus(ok=>{$('net').hidden=false;$('net').classList.toggle('off',!ok);$('net').textContent=ok?'מחובר':'אין חיבור, ייתכן שהמספרים לא מעודכנים'});
   const on=(c,f)=>db.collection(c).onSnapshot(s=>{if(s.metadata.fromCache&&s.empty)return;f(s.docs.map(d=>({...d.data(),id:d.id})));ready[c]=1;if(ready.players&&ready.games&&ready.openings)clearTimeout(slow);paint()},e=>{clearTimeout(slow);console.error(e);$('load').hidden=false;$('load').textContent=e.code==='invalid_argument'?'הקישור הזה לא מזוהה. כדאי לפתוח שוב את הקישור המלא של הקבוצה, זה שנשלח בוואטסאפ.':'אין כרגע חיבור לנתונים. מנסים שוב…'});
-  on('players',a=>P=a.sort((x,y)=>num(x.order)-num(y.order)));on('games',a=>G=a);on('openings',a=>O=a);
+  on('players',a=>P=a.sort((x,y)=>num(x.order)-num(y.order)));on('games',a=>G=a);on('openings',a=>saved=a);
 })();
 }</script></body></html>
