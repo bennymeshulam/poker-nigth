@@ -66,7 +66,7 @@ details{border-bottom:1px solid var(--line)}details:last-child{border:0}summary{
 summary::-webkit-details-marker{display:none}
 .rw{display:flex;justify-content:space-between;gap:12px;padding:5px 0}
 #toast.top{top:16px;bottom:auto}#toast{position:fixed;z-index:5;bottom:16px;inset-inline:16px;max-width:460px;margin:auto;background:#f2ebdc;color:#1a1206;padding:12px 16px;border-radius:4px;text-align:center;font-weight:600}
-#tmi{flex:1 1 120px;line-height:1.2}#tmt{display:block;font-size:30px;text-align:right}#tmr.brk{background:#5a1620;border-color:var(--lose)}#tmr button{padding-inline:8px}#tmr.on #tmi{flex-basis:100%;display:flex;align-items:center;justify-content:space-between}#tmr.on button{flex:1 1 auto}
+#tmi{flex:1 1 120px;line-height:1.2}#tmt{display:block;font-size:30px;text-align:right}#tmr.brk{background:#5a1620;border-color:var(--lose)}#tmr button{padding-inline:8px}#tmr.on #tmi{flex-basis:100%;display:flex;align-items:center;justify-content:space-between}#tmr.on button{flex:1 1 auto}.ic{height:22px;vertical-align:-5px;pointer-events:none}.ic.cig{height:24px}#tmr.on #tml .cig{height:34px}
 dialog{border:1px solid var(--gold);border-radius:6px;padding:22px;max-width:min(400px,calc(100vw - 32px));background:#0d2a1c;color:var(--ink)}dialog::backdrop{background:#000b}
 dialog p{margin:0 0 16px;font-size:18px;white-space:pre-line;overflow-wrap:anywhere}
 @media(max-width:480px){.table{height:236px;margin-block:10px 14px}.mid b{font-size:32px}.mid .chips{margin-bottom:2px}.mid .chip{width:26px;height:26px}}
@@ -80,7 +80,7 @@ dialog p{margin:0 0 16px;font-size:18px;white-space:pre-line;overflow-wrap:anywh
  <div id="live" hidden>
   <div class="bar"><label for="date" id="gl">משחק בתאריך</label><input type="date" id="date"></div>
   <div class="table"><div class="mid"><div class="chips" aria-hidden="true"><i class="chip k0"></i><i class="chip k1"></i><i class="chip k2"></i><i class="chip k3"></i></div><span>בקופה</span><b id="pm"></b><span id="pc"></span></div><div id="seats"></div></div>
-  <div class="bar" id="tmr"><div id="tmi"><span id="tml">50 דקות משחק, 10 דקות הפסקה</span><b id="tmt" class="n" role="timer" hidden></b></div><button id="tmgo">הפעלת טיימר</button><button id="tmsk" hidden></button><button id="tmx" hidden>עצירה</button></div>
+  <div class="bar" id="tmr"><div id="tmi"><span id="tml"></span><b id="tmt" class="n" role="timer" hidden></b></div><button id="tmgo">הפעלת טיימר</button><button id="tmsk" hidden></button><button id="tmx" hidden>עצירה</button></div>
   <div id="pls"></div>
   <form class="bar ed" id="addf"><input id="newp" maxlength="20" placeholder="שם של שחקן נוסף" aria-label="שם של שחקן נוסף" autocomplete="off"><button>הוספה</button></form>
   <div class="chk" id="chk"><span id="ct" role="status"></span><button id="fill" hidden></button></div>
@@ -169,16 +169,21 @@ function game(){
 const PLAY=50*6e4,ROUND=60*6e4;let phase=null,wake=null,holds=false,ac=null;
 const el=g=>g?.tm?.p??(g?.tm?.s?Math.max(0,Date.now()-g.tm.s):null);
 const at=e=>{const n=Math.floor(e/ROUND),brk=e%ROUND>=PLAY;return{brk,k:n*2+ +brk,end:n*ROUND+(brk?ROUND:PLAY)}};
+const CIG='<svg class="ic cig" viewBox="0 0 44 24" role="img" aria-label="הפסקה"><g fill="none" stroke="#d5dccd" stroke-width="1.600" stroke-linecap="round" opacity=".8"><path d="M5 13c-3-3 3-4 0-8"/><path d="M10 12c-3-3 4-5 1-10"/></g><rect x="3" y="16" width="5" height="6" rx="1" fill="#ff6a2b"/><rect x="7" y="16" width="2.500" height="6" fill="#8d8d86"/><rect x="9.500" y="16" width="20" height="6" fill="#f7f3e8"/><rect x="29.500" y="16" width="12.500" height="6" rx="1" fill="#d98a3d"/><path d="M31.500 16v6" stroke="#e3c27c"/></svg>';
+const CARDS='<svg class="ic" viewBox="0 0 30 26" role="img" aria-label="קלפים"><g stroke="#1a1206" stroke-width=".7"><rect x="4" y="4" width="13" height="18" rx="2" fill="#f7f3e8" transform="rotate(-12 10 13)"/><rect x="13" y="4" width="13" height="18" rx="2" fill="#f7f3e8" transform="rotate(10 19 13)"/></g><path d="M0 9C-14-1-8-11 0-4 8-11 14-1 0 9z" fill="#c4262e" transform="translate(8.500 13) rotate(-12) scale(.4)"/><path d="M0-10C12 0 9 7 1.500 4L4 10H-4L-1.500 4C-9 7-12 0 0-10z" fill="#17120f" transform="translate(20 13) rotate(10) scale(.45)"/></svg>';
+const IDLE=`50 דקות ${CARDS} 10 דקות ${CIG}`;
+// redraw only on change, so a tap is never lost to a refresh
+const draw=(i,h)=>{if($(i).dataset.h!==h){$(i).dataset.h=h;$(i).innerHTML=h}};
 function tick(){
   const g=open()[0],e=el(g),on=e!=null,run=on&&g.tm.p==null;
   $('tmr').hidden=!!editing;$('tmr').classList.toggle('on',on);$('tmt').hidden=$('tmsk').hidden=$('tmx').hidden=!on;
   $('tmgo').textContent=!on?'הפעלת טיימר':run?'השהיה':'המשך';
-  if(!on){$('tml').textContent='50 דקות משחק, 10 דקות הפסקה';$('tmr').classList.remove('brk');phase=null;hold(false);return}
+  if(!on){draw('tml',IDLE);$('tmr').classList.remove('brk');phase=null;hold(false);return}
   const{brk,k,end}=at(e),s=Math.ceil((end-e)/1000);
-  $('tmr').classList.toggle('brk',brk);$('tml').textContent=(brk?'הפסקה':'זמן משחק')+(run?'':' (מושהה)');
+  $('tmr').classList.toggle('brk',brk);draw('tml',(brk?CIG:'זמן משחק '+CARDS)+(run?'':' (מושהה)'));
   $('tmt').textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
-  $('tmsk').textContent=brk?'חזרה למשחק':'להפסקה';
-  const key=g.id+'/'+k;if(phase&&phase!==key&&phase.startsWith(g.id)){toast(brk?'הפסקה של 10 דקות':'ההפסקה נגמרה, חוזרים לשחק');beep()}phase=key}
+  draw('tmsk',brk?'חזרה למשחק '+CARDS:CIG);$('tmsk').setAttribute('aria-label',brk?'חזרה למשחק':'להפסקה');
+  const key=g.id+'/'+k;if(phase&&phase!==key&&phase.startsWith(g.id)){toast(brk?'🚬 10 דקות':'🃏 חוזרים לשחק');beep()}phase=key}
 setInterval(tick,500);
 function beep(){try{navigator.vibrate?.([300,150,300]);if(!ac)return;ac.resume();[0,.35,.7].forEach(d=>{const o=ac.createOscillator(),v=ac.createGain(),t=ac.currentTime+d;o.frequency.value=880;v.gain.setValueAtTime(.4,t);v.gain.exponentialRampToValueAtTime(.001,t+.3);o.connect(v).connect(ac.destination);o.start(t);o.stop(t+.3)})}catch(e){console.error(e)}}
 // browsers allow sound only after a touch
